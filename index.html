@@ -99,7 +99,6 @@ textarea{min-height:140px;resize:vertical}
 .aviso{margin-bottom:34px;padding:18px 22px;border:1px solid var(--alvo);border-left-width:5px;background:#1d080c}
 .aviso strong{display:block;font-weight:900;font-stretch:118%;text-transform:uppercase;font-size:1.05rem;line-height:1.35;color:#ff6577}
 .aviso p{margin:6px 0 0;color:#e9d5d8}
-.lembrete{margin:0 0 14px;text-align:center;color:#ff8c9a;font-weight:600;font-size:.92rem}
 .hp{position:absolute;left:-9999px}
 footer{text-align:center;color:#777983;font-size:.85rem;padding:30px 16px 40px;border-top:1px solid #1c1c22}
 footer b{color:var(--branco)}
@@ -157,11 +156,17 @@ footer b{color:var(--branco)}
   <form id="form" novalidate>
     <div class="aviso" role="note">
       <strong>Proibido o uso de inteligência artificial</strong>
-      <p>Responda com suas próprias palavras. Respostas geradas ou reescritas por IA podem desclassificar a inscrição.</p>
+      <p>Responda com suas próprias palavras. O uso de IA para as respostas resultará em anulação da inscrição.</p>
     </div>
     <div id="perguntas"></div>
     <div class="hp"><input type="text" name="site" tabindex="-1" autocomplete="off"></div>
-    <p class="lembrete">Antes de enviar: o uso de IA nas respostas é proibido.</p>
+    <div class="card" id="c_ciencia_ia"><div class="in">
+      <div class="q" id="q_ciencia_ia">Termo de ciência: declaro estar ciente de que o uso de inteligência artificial para as respostas resultará na anulação da minha inscrição. <b>*</b></div>
+      <div class="ops" role="group" aria-labelledby="q_ciencia_ia">
+        <label class="op"><input type="radio" name="ciencia_ia" value="SIM"> SIM</label>
+        <label class="op"><input type="radio" name="ciencia_ia" value="NÃO"> NÃO</label>
+      </div>
+    </div></div>
     <button id="btn" type="submit">Enviar inscrição</button>
     <div id="msg" role="alert"></div>
   </form>
@@ -378,6 +383,14 @@ form.addEventListener("submit", async (e) => {
     document.getElementById("c_" + faltou).scrollIntoView({block:"center"});
     return;
   }
+  const ciencia = form.querySelector('[name="ciencia_ia"]:checked');
+  if (!ciencia || ciencia.value !== "SIM") {
+    const c = document.getElementById("c_ciencia_ia");
+    c.classList.add("erro");
+    show(ciencia ? "Para enviar, é preciso marcar SIM no termo de ciência." : "Responda o termo de ciência sobre o uso de IA.");
+    c.scrollIntoView({block:"center"});
+    return;
+  }
 
   btn.disabled = true; btn.textContent = "Enviando...";
   try {
@@ -418,6 +431,7 @@ function progresso() {
 }
 form.addEventListener("input", progresso);
 form.addEventListener("change", progresso);
+form.addEventListener("change", e => { if (e.target.name === "ciencia_ia") { document.getElementById("c_ciencia_ia").classList.remove("erro"); msg.style.display = "none"; } });
 form.addEventListener("reset", () => setTimeout(progresso));
 progresso();
 
