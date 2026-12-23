@@ -96,6 +96,10 @@ textarea{min-height:140px;resize:vertical}
 #msg{margin-top:14px;padding:14px;display:none;text-align:center}
 .ok{background:#0f2a1a;border:1px solid #3a9a5f;color:#a8ebc0}
 .err{background:#2c0b11;border:1px solid var(--alvo);color:#ffb3bd}
+.aviso{margin-bottom:34px;padding:18px 22px;border:1px solid var(--alvo);border-left-width:5px;background:#1d080c}
+.aviso strong{display:block;font-weight:900;font-stretch:118%;text-transform:uppercase;font-size:1.05rem;line-height:1.35;color:#ff6577}
+.aviso p{margin:6px 0 0;color:#e9d5d8}
+.lembrete{margin:0 0 14px;text-align:center;color:#ff8c9a;font-weight:600;font-size:.92rem}
 .hp{position:absolute;left:-9999px}
 footer{text-align:center;color:#777983;font-size:.85rem;padding:30px 16px 40px;border-top:1px solid #1c1c22}
 footer b{color:var(--branco)}
@@ -151,8 +155,13 @@ footer b{color:var(--branco)}
     <nav id="nav" aria-label="Etapas da inscrição"></nav>
   </aside>
   <form id="form" novalidate>
+    <div class="aviso" role="note">
+      <strong>Proibido o uso de inteligência artificial</strong>
+      <p>Responda com suas próprias palavras. Respostas geradas ou reescritas por IA podem desclassificar a inscrição.</p>
+    </div>
     <div id="perguntas"></div>
     <div class="hp"><input type="text" name="site" tabindex="-1" autocomplete="off"></div>
+    <p class="lembrete">Antes de enviar: o uso de IA nas respostas é proibido.</p>
     <button id="btn" type="submit">Enviar inscrição</button>
     <div id="msg" role="alert"></div>
   </form>
@@ -194,7 +203,7 @@ const PERGUNTAS = [
  {
   "id": "grupamento_atual",
   "t": "Você faz parte de algum grupamento atualmente? Está ciente que, para alterar de unidade, deve-se comunicar os comandos da unidade em que você está, e cumprir o tempo de espera de 15 dias.",
-  "tipo": "check",
+  "tipo": "radio",
   "hint": null,
   "op": [
    "Sim, GRA.",
