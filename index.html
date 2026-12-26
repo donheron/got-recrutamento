@@ -114,6 +114,25 @@ footer b{color:var(--branco)}
 @keyframes carimbo{from{transform:scale(2.6) rotate(-18deg);opacity:0}}
 #selo strong{margin-top:28px;font-size:clamp(1.5rem,6vw,2.6rem);font-weight:900;font-stretch:125%;text-transform:uppercase}
 
+/* inscricoes fechadas e painel do comando */
+[hidden]{display:none!important}
+#fechado{max-width:720px;margin:0 auto;padding:50px 20px 110px;text-align:center;scroll-margin-top:10px}
+#fechado h2{margin:0 0 10px;font-size:clamp(1.5rem,6vw,2.6rem);font-weight:900;font-stretch:125%;text-transform:uppercase;line-height:1.15;background:var(--metal);-webkit-background-clip:text;background-clip:text;color:transparent}
+#fechado p{margin:0;color:var(--prata)}
+#painel{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100vw - 24px);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;padding:12px 16px;background:#101014f5;border:1px solid #55575f;box-shadow:0 12px 40px #000;font-size:.92rem}
+#painel button,#login button{padding:11px 18px;border:1px solid #6b6d76;background:transparent;color:var(--branco);font:700 .92rem Arch,sans-serif;cursor:pointer}
+#painel #alternar,#login #entrar{background:var(--branco);border-color:var(--branco);color:#000}
+#painel button:disabled,#login button:disabled{opacity:.55;cursor:wait}
+#painelMsg{flex-basis:100%;text-align:center;color:#ffb3bd}
+#painelMsg:empty{display:none}
+#login{width:min(400px,calc(100vw - 28px));padding:26px;background:#101014;color:var(--branco);border:1px solid #55575f}
+#login::backdrop{background:#000000d9}
+#login h2{margin:0 0 18px;font-size:1.3rem;font-weight:900;font-stretch:118%}
+#login label{display:block;margin-bottom:14px;font-weight:600}
+#login input{display:block;width:100%;margin-top:6px;padding:13px 14px;background:#060608;border:1px solid #34343d;color:#fff;font:inherit}
+#login div{display:flex;gap:10px;margin-top:18px}
+#login p{margin:0;color:#ffb3bd}
+
 @media (max-width:860px){
  .layout{display:block;padding:0 14px 60px}
  aside{top:0;z-index:40;margin:0 -14px 26px;padding:10px 14px;background:#050506ee;border-bottom:1px solid var(--aco);display:flex;align-items:center;gap:16px}
@@ -171,10 +190,30 @@ footer b{color:var(--branco)}
     <div id="msg" role="alert"></div>
   </form>
 </main>
+<section id="fechado" hidden>
+  <h2>Inscrições encerradas</h2>
+  <p>O recrutamento do GOT está fechado no momento. Aguarde a próxima abertura.</p>
+</section>
 <footer>© GOT - Cidade Alta · Roleplay<br>Design e desenvolvimento por <b>donx</b> 愛</footer>
 
 <div id="lb" role="dialog" aria-label="Foto ampliada"><button type="button">Fechar</button><img alt="Foto ampliada da pergunta"></div>
 <div id="selo" role="status"><img src="logo.jpg" alt=""><strong>Inscrição enviada</strong><p>Aguarde o contato do comando do GOT.</p><button type="button" class="ir">Voltar</button></div>
+
+<dialog id="login" aria-labelledby="loginT">
+  <form id="loginForm">
+    <h2 id="loginT">Acesso do comando</h2>
+    <label>E-mail<input type="email" id="loginEmail" autocomplete="username" required></label>
+    <label>Senha<input type="password" id="loginSenha" autocomplete="current-password" required></label>
+    <p id="loginMsg" role="alert"></p>
+    <div><button type="submit" id="entrar">Entrar</button><button type="button" id="cancelar">Cancelar</button></div>
+  </form>
+</dialog>
+<div id="painel" role="region" aria-label="Painel do comando" hidden>
+  <span id="situacao" role="status"></span>
+  <button type="button" id="alternar"></button>
+  <button type="button" id="sair">Sair</button>
+  <span id="painelMsg" role="alert"></span>
+</div>
 
 <script>
 const SUPABASE_URL = "https://gdxrvqunhdoazxqnhnke.supabase.co";
@@ -404,7 +443,8 @@ form.addEventListener("submit", async (e) => {
     selo.style.display = "flex"; selo.querySelector("button").focus();
   } catch (err) {
     console.error(err);
-    show("Erro ao enviar. Tente novamente ou fale com o comando.");
+    if (String(err.message).includes("INSCRICOES_ENCERRADAS")) show("As inscrições foram encerradas. Sua inscrição não foi enviada.");
+    else show("Erro ao enviar. Tente novamente ou fale com o comando.");
   } finally { btn.disabled = false; btn.textContent = "Enviar inscrição"; }
 });
 selo.querySelector("button").addEventListener("click", () => { selo.style.display = "none"; scrollTo(0, 0); });
@@ -456,6 +496,88 @@ lbImg.addEventListener("click", e => {
 });
 lb.addEventListener("click", e => { if (e.target !== lbImg) fechar(); });
 addEventListener("keydown", e => { if (e.key === "Escape" && lb.style.display === "flex") fechar(); });
+
+/* abrir e fechar inscricoes (a trava de verdade fica no banco: fechar_inscricoes.sql) */
+(() => {
+  const $ = id => document.getElementById(id);
+  const CHAVE = "got_comando";
+  const api = async (caminho, corpo, token) => {
+    const h = { "apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json" };
+    if (token) h.Authorization = "Bearer " + token;
+    const r = await fetch(SUPABASE_URL + caminho, { method: corpo ? "POST" : "GET", headers: h, body: corpo && JSON.stringify(corpo), cache: "no-store" });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw Object.assign(new Error((j && (j.message || j.msg || j.error_description)) || "HTTP " + r.status), { status: r.status });
+    return j;
+  };
+  let sessao = null, aberto = null;
+  try { sessao = JSON.parse(localStorage.getItem(CHAVE)); } catch {}
+  const guardar = s => {
+    sessao = s && { token: s.access_token, renovar: s.refresh_token, expira: Date.now() + s.expires_in * 1000 };
+    try { sessao ? localStorage.setItem(CHAVE, JSON.stringify(sessao)) : localStorage.removeItem(CHAVE); } catch {}
+  };
+
+  function mostrar() {
+    const fechado = aberto === false;
+    $("inscricao").hidden = fechado;
+    $("fechado").hidden = !fechado;
+    const ir = document.querySelector(".hero .ir");
+    ir.textContent = fechado ? "Inscrições encerradas" : "Fazer inscrição";
+    ir.href = fechado ? "#fechado" : "#inscricao";
+    $("painel").hidden = !sessao;
+    $("situacao").textContent = aberto === null ? "Situação indisponível" : fechado ? "Inscrições fechadas" : "Inscrições abertas";
+    $("alternar").textContent = fechado ? "Abrir inscrições" : "Fechar inscrições";
+    $("alternar").disabled = aberto === null;
+  }
+  async function consultar() {
+    try {
+      const l = await api("/rest/v1/recrutamento?select=aberto&id=eq.1");
+      aberto = l.length ? l[0].aberto : null;
+    } catch (e) { console.warn("Situação das inscrições:", e); }
+    mostrar();
+  }
+  const pedirLogin = () => {
+    if (location.hash !== "#comando") return;
+    history.replaceState(null, "", location.pathname + location.search);
+    if (!sessao) { $("loginMsg").textContent = ""; $("login").showModal(); }
+  };
+
+  $("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("entrar").disabled = true; $("loginMsg").textContent = "";
+    try {
+      guardar(await api("/auth/v1/token?grant_type=password", { email: $("loginEmail").value.trim(), password: $("loginSenha").value }));
+      $("loginForm").reset(); $("login").close(); $("painelMsg").textContent = "";
+      await consultar();
+    } catch (err) {
+      $("loginMsg").textContent = err.status === 400 ? "E-mail ou senha incorretos." : "Não foi possível entrar. Tente novamente.";
+    } finally { $("entrar").disabled = false; }
+  });
+  $("cancelar").addEventListener("click", () => $("login").close());
+  $("sair").addEventListener("click", () => {
+    if (sessao) api("/auth/v1/logout?scope=local", {}, sessao.token).catch(() => {});
+    guardar(null); mostrar();
+  });
+
+  $("alternar").addEventListener("click", async () => {
+    const abrir = !aberto;
+    if (!confirm(abrir ? "Abrir as inscrições?" : "Fechar as inscrições? Ninguém mais conseguirá enviar.")) return;
+    $("alternar").disabled = true; $("painelMsg").textContent = "";
+    try {
+      if (Date.now() > sessao.expira - 60000) guardar(await api("/auth/v1/token?grant_type=refresh_token", { refresh_token: sessao.renovar }));
+      aberto = await api("/rest/v1/rpc/definir_inscricoes", { abrir }, sessao.token);
+    } catch (err) {
+      console.error(err);
+      if (err.message.includes("SEM_PERMISSAO")) $("painelMsg").textContent = "Este usuário não tem permissão.";
+      else if (err.status === 400 || err.status === 401) {
+        guardar(null); $("login").showModal(); $("loginMsg").textContent = "Sua sessão expirou. Entre novamente.";
+      } else $("painelMsg").textContent = "Não foi possível alterar. Tente novamente.";
+    }
+    mostrar();
+  });
+
+  addEventListener("hashchange", pedirLogin);
+  mostrar(); consultar(); pedirLogin();
+})();
 
 /* luz, inclinacao da medalha e poeira */
 (() => {
